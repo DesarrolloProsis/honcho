@@ -95,7 +95,14 @@ if ($dirty) {
 Invoke-Checked 'git fetch' { git fetch $upstreamRemote --tags --quiet }
 
 # --- 2. what's new -----------------------------------------------------------
-$base = git describe --tags --abbrev=0 (git merge-base HEAD "$upstreamRemote/main") 2>$null
+# The base is the release the checkout is built on, i.e. the nearest release
+# tag in its own history. It is NOT `git describe merge-base HEAD upstream/main`:
+# upstream tags a release on a commit that its rolling `main` does not contain
+# (v3.6.2 = e212feef, absent from main; main carries a cherry-picked copy), so
+# the merge base lands on the PREVIOUS release and the check reports an update
+# forever. Measured 2026-11-22 on a checkout built on v3.6.2: base came out as
+# v3.6.1 and the weekly task toasted "v3.6.2 is available" after deploying it.
+$base = git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD 2>$null
 if (-not $Tag) {
     $Tag = git tag -l 'v*' --sort=-v:refname | Select-Object -First 1
 }
